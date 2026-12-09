@@ -1,0 +1,37 @@
+question,pdf,page
+Which uses of AI are banned outright by the regulation?,OJ_L_202401689_EN_TXT.pdf,51|52
+Is a government allowed to give citizens a social score based on their behaviour?,OJ_L_202401689_EN_TXT.pdf,51|52
+What does the regulation mean by an AI system?,OJ_L_202401689_EN_TXT.pdf,46
+Do companies need to train staff who work with AI tools?,OJ_L_202401689_EN_TXT.pdf,51
+When does an AI system count as high-risk?,OJ_L_202401689_EN_TXT.pdf,53|54
+What must a risk management process for a high-risk system cover?,OJ_L_202401689_EN_TXT.pdf,56|57
+What quality rules apply to the datasets used to train high-risk models?,OJ_L_202401689_EN_TXT.pdf,57|58
+How must humans be able to supervise a high-risk AI system?,OJ_L_202401689_EN_TXT.pdf,60|61
+What duties does the company that builds a high-risk AI system have?,OJ_L_202401689_EN_TXT.pdf,62
+What must organisations that use high-risk AI systems do?,OJ_L_202401689_EN_TXT.pdf,67|68
+Do people have to be told when they are talking to a chatbot?,OJ_L_202401689_EN_TXT.pdf,82
+What must be disclosed about deep fake images or video?,OJ_L_202401689_EN_TXT.pdf,82
+What do providers of general-purpose AI models have to document?,OJ_L_202401689_EN_TXT.pdf,84
+What is the largest fine for using a prohibited AI practice?,OJ_L_202401689_EN_TXT.pdf,115
+From what date do most of the rules apply?,OJ_L_202401689_EN_TXT.pdf,123|124
+Which people does the firm's AI policy cover?,data-protection-ai-policy.pdf,6
+What details should the firm log for every AI tool it uses?,data-protection-ai-policy.pdf,8
+Can staff paste client data into the free version of ChatGPT?,data-protection-ai-policy.pdf,10
+Which AI uses need sign-off before staff can do them?,data-protection-ai-policy.pdf,10
+When is a data protection impact assessment needed for an AI tool?,data-protection-ai-policy.pdf,12
+How soon must a personal data breach be reported to the regulator?,data-protection-ai-policy.pdf,19
+How quickly must new staff be trained on the AI policy?,data-protection-ai-policy.pdf,17
+What should be checked before signing up a new AI vendor?,data-protection-ai-policy.pdf,18
+What are the four risk tiers and what must a law firm do for each?,data-protection-ai-policy.pdf,13
+Which methods did the study use to reduce gender bias?,Project report.pdf,3|4|9|13
+How large was the chest X-ray dataset?,Project report.pdf,7
+What were the disparate impact and statistical parity values before and after reweighing?,Project report.pdf,22|23|24
+Why was a shallow CNN chosen instead of ResNet?,Project report.pdf,8
+How does Grad-CAM produce its heatmap?,Project report.pdf,10|11
+What did the sensitivity analysis on gender reveal?,Project report.pdf,19
+What limitations of the study are acknowledged?,Project report.pdf,23|24
+What future work does the report propose?,Project report.pdf,24
+Which chest X-ray datasets were compared and how big were they?,Research paper working.pdf,1|3
+What augmentation was applied to the training images?,Research paper working.pdf,3
+How accurate were ResNet50 and DenseNet121 on each dataset?,Research paper working.pdf,6
+How did SPD and DI change on NIH and CheXpert after mitigation?,Research paper working.pdf,7

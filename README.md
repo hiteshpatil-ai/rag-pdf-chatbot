@@ -106,7 +106,11 @@ Changing the embedding model invalidates the stored vectors; the index notices a
 
 ## Measuring retrieval
 
-Label a few questions with the page that answers them (`data/retrieval_eval.example.csv` shows the format) and compare strategies:
+`data/retrieval_eval.csv` holds 36 hand-labelled questions over four documents: the EU AI Act (Regulation 2024/1689), the Law Society of Ireland AI Use Policy template, and two of my MSc research write-ups on fairness and explainability in chest X-ray CNNs. Every gold page was checked by opening the PDF, not by asking the bot, and questions are deliberately phrased differently from the source text (for example "Is a government allowed to give citizens a social score?" for Article 5). `page` accepts several pages (`51|52`) where the answer crosses a page break.
+
+The PDFs are not committed. The AI Act is available from EUR-Lex (OJ L, 2024/1689) and the policy template from the Law Society of Ireland website.
+
+Compare strategies:
 
 ```bash
 python scripts/benchmark_retrieval.py data/retrieval_eval.csv --k 4

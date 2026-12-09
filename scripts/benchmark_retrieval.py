@@ -1,6 +1,8 @@
 """Compare retrieval strategies on your own labelled questions.
 
 Input CSV columns:  question, pdf, page
+`page` may list several acceptable pages separated by "|" (e.g. "51|52") for
+answers that span a page break.
 Reports Recall@k and MRR for: dense only, BM25 only, hybrid (RRF), hybrid + MMR.
 No LLM calls; only embeddings, so a run costs fractions of a cent.
 
@@ -19,10 +21,9 @@ from ragbot.index import HybridIndex
 from ragbot.retrieve import Retriever, reciprocal_rank_fusion
 
 
-def score(ranked_pages: list[tuple[str, int]], gold: tuple[str, int], k: int) -> tuple[float, float]:
-    top = ranked_pages[:k]
-    hit = 1.0 if gold in top else 0.0
-    rr = next((1.0 / r for r, p in enumerate(ranked_pages, 1) if p == gold), 0.0)
+def score(ranked_pages: list[tuple[str, int]], gold: set[tuple[str, int]], k: int) -> tuple[float, float]:
+    hit = 1.0 if any(p in gold for p in ranked_pages[:k]) else 0.0
+    rr = next((1.0 / r for r, p in enumerate(ranked_pages, 1) if p in gold), 0.0)
     return hit, rr
 
 
@@ -44,7 +45,7 @@ def main() -> None:
 
     totals = {name: [0.0, 0.0] for name in ("dense", "bm25", "hybrid_rrf", "hybrid_rrf_mmr")}
     for r in rows:
-        gold = (r["pdf"], int(r["page"]))
+        gold = {(r["pdf"], int(pg)) for pg in str(r["page"]).split("|")}
         qv = idx.embedder.embed([r["question"]])[0]
         dense = [i for i, _ in idx.dense_search(qv, s.candidates)]
         bm25 = [i for i, _ in idx.keyword_search(r["question"], s.candidates)]
@@ -62,6 +63,9 @@ def main() -> None:
             totals[name][1] += rr
 
     n = len(rows)
+    missing = sorted({r["pdf"] for r in rows} - set(idx.manifest))
+    if missing:
+        print(f"warning: not in the index (every question about them will miss): {missing}\n")
     print(f"{n} questions, k={args.k}, embedder={idx.embedder.name}\n")
     print(f"{'strategy':<16}{'Recall@k':>10}{'MRR':>8}")
     for name, (hits, rr) in totals.items():
