@@ -55,3 +55,27 @@ def test_empty_index_abstains_without_llm_call(settings, embedder):
 def test_support_ratio():
     assert support_ratio("Employees get 24 days [1].", "Employees get 24 days of paid leave") == 1.0
     assert support_ratio("Mars has two moons [1].", "Employees get 24 days") == 0.0
+
+
+def test_normalise_citation_variants():
+    from ragbot.answer import normalise_citations
+
+    assert normalise_citations("a [1, 2]. b [3-4]. c [Passage 5]. d [^6]. e 【7】") == "a [1][2]. b [3][4]. c [5]. d [6]. e [7]"
+    assert normalise_citations("x (Source 2) and [1 and 3]") == "x [2] and [1][3]"
+    assert normalise_citations("Regulation (2024) and (see 12)") == "Regulation (2024) and (see 12)"
+
+
+def test_variant_citations_are_accepted(pdf_dir, settings, embedder):
+    p = _pipeline(settings, embedder, lambda s, u: "Employees get 24 days of paid annual leave per year [Passage 1, 2].")
+    p.ingest(pdf_dir)
+    a = p.ask("How many days of paid annual leave?")
+    assert not a.abstained
+    assert [s.n for s in a.sources] == [1, 2]
+
+
+def test_abstain_reason_is_reported(pdf_dir, settings, embedder):
+    p = _pipeline(settings, embedder, lambda s, u: "Leave is 24 days.")
+    p.ingest(pdf_dir)
+    a = p.ask("annual leave days")
+    assert a.abstained and "citation" in a.usage["abstain_reason"]
+    assert a.usage["raw_output"] == "Leave is 24 days."
