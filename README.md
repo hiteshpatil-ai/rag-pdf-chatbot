@@ -102,6 +102,8 @@ curl -X POST localhost:8000/ask -H 'content-type: application/json' \
 
 Changing the embedding model invalidates the stored vectors; the index notices and rebuilds.
 
+**Rate limits.** Gemini's free tier allows 100 embedded texts per minute. The Gemini embedder budgets texts with a sliding-window limiter (`EMBED_RPM`, default 90), honours the server's `retry in Ns` hint on HTTP 429, and the index is saved after every PDF, so an interrupted ingest resumes where it stopped instead of starting over.
+
 ## Measuring retrieval
 
 Label a few questions with the page that answers them (`data/retrieval_eval.example.csv` shows the format) and compare strategies:

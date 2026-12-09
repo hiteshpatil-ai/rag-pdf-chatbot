@@ -51,3 +51,35 @@ def test_incremental_ingest(pdf_dir, settings, embedder, tmp_path):
     assert report["HR.pdf"] == "removed"
     assert all(c.pdf == "OS.pdf" for c in again.chunks)
     assert len(again.chunks) == again.vectors.shape[0]
+
+
+def test_rate_limiter_waits_for_window():
+    from ragbot.embeddings import RateLimiter
+
+    t = [0.0]
+    slept = []
+
+    def sleep(s):
+        slept.append(s)
+        t[0] += s
+
+    lim = RateLimiter(100, window=60, clock=lambda: t[0], sleep=sleep)
+    assert lim.acquire(90) == 0
+    t[0] = 10.0
+    waited = lim.acquire(20)  # 110 > 100: must wait until the first batch leaves the window
+    assert 49 < waited < 51 and t[0] >= 60
+
+
+def test_retry_after_parses_gemini_message():
+    from ragbot.embeddings import _retry_after
+
+    assert _retry_after(Exception("429 RESOURCE_EXHAUSTED ... Please retry in 32.46s.")) > 32
+    assert _retry_after(Exception("400 bad request")) is None
+
+
+def test_ingest_saves_after_each_pdf(pdf_dir, settings, embedder):
+    saves = []
+    idx = HybridIndex(embedder)
+    idx.save = lambda folder: saves.append(len(idx.manifest))
+    idx.ingest_dir(pdf_dir, save_to=settings.index_dir)
+    assert saves == [1, 2]

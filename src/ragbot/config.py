@@ -52,7 +52,7 @@ DEFAULT_LLM_MODELS = {
 
 DEFAULT_EMBED_MODELS = {
     "openai": "text-embedding-3-small",
-    "gemini": "text-embedding-004",
+    "gemini": "gemini-embedding-001",
     "local": "sentence-transformers/all-MiniLM-L6-v2",
     "hash": "hash-512",
 }

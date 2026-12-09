@@ -22,8 +22,10 @@ class RAGPipeline:
         self.index = HybridIndex.load(self.s.index_dir, self.embedder)
         self.retriever = Retriever(self.index, self.s, self.llm)
 
-    def ingest(self, folder: Path) -> dict[str, str]:
-        report = self.index.ingest_dir(folder, self.s.chunk_lines, self.s.chunk_overlap)
+    def ingest(self, folder: Path, on_file=None) -> dict[str, str]:
+        report = self.index.ingest_dir(
+            folder, self.s.chunk_lines, self.s.chunk_overlap, save_to=self.s.index_dir, on_file=on_file
+        )
         self.index.save(self.s.index_dir)
         return report
 

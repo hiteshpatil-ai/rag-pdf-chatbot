@@ -5,6 +5,9 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import sys
+import time
+from collections import deque
 from typing import Protocol
 
 import numpy as np
@@ -39,17 +42,76 @@ class OpenAIEmbedder:
         return _normalise(np.array(out))
 
 
+class RateLimiter:
+    """Sliding-window limiter: at most `limit` units in any `window` seconds."""
+
+    def __init__(self, limit: int, window: float = 60.0, clock=time.monotonic, sleep=time.sleep):
+        self.limit, self.window, self.clock, self.sleep = limit, window, clock, sleep
+        self.events: deque[tuple[float, int]] = deque()
+
+    def acquire(self, units: int) -> float:
+        """Block until `units` fit in the window; returns seconds waited."""
+        units = min(units, self.limit)
+        waited = 0.0
+        while True:
+            now = self.clock()
+            while self.events and now - self.events[0][0] >= self.window:
+                self.events.popleft()
+            used = sum(n for _, n in self.events)
+            if used + units <= self.limit:
+                self.events.append((now, units))
+                return waited
+            pause = self.window - (now - self.events[0][0]) + 0.05
+            self.sleep(pause)
+            waited += pause
+
+
+_RETRY_IN = re.compile(r"retry in ([0-9.]+)s", re.I)
+
+
+def _retry_after(exc: Exception) -> float | None:
+    """Seconds to wait if `exc` is a rate-limit error, else None."""
+    msg = str(exc)
+    if "429" not in msg and "RESOURCE_EXHAUSTED" not in msg and "rate" not in msg.lower():
+        return None
+    m = _RETRY_IN.search(msg)
+    return float(m.group(1)) + 1 if m else 30.0
+
+
 class GeminiEmbedder:
-    def __init__(self, model: str, batch: int = 100):
+    """Gemini embeddings with client-side rate limiting.
+
+    The free tier counts every text in a batch as one request (100/min), so the
+    limiter budgets texts, not HTTP calls. Set EMBED_RPM to your tier's limit.
+    """
+
+    def __init__(self, model: str, batch: int = 100, rpm: int | None = None, max_retries: int = 6):
         from google import genai
 
         self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
-        self.name, self.batch = model, batch
+        rpm = rpm or int(os.getenv("EMBED_RPM", "90"))
+        self.name, self.batch, self.max_retries = model, min(batch, rpm), max_retries
+        self.limiter = RateLimiter(rpm)
+
+    def _call(self, chunk: list[str]):
+        for attempt in range(self.max_retries + 1):
+            try:
+                return self.client.models.embed_content(model=self.name, contents=chunk)
+            except Exception as exc:
+                wait = _retry_after(exc)
+                if wait is None or attempt == self.max_retries:
+                    raise
+                print(f"  rate limited by Gemini, waiting {wait:.0f}s…", file=sys.stderr)
+                time.sleep(wait)
 
     def embed(self, texts):
         out: list[list[float]] = []
         for i in range(0, len(texts), self.batch):
-            r = self.client.models.embed_content(model=self.name, contents=texts[i : i + self.batch])
+            chunk = texts[i : i + self.batch]
+            waited = self.limiter.acquire(len(chunk))
+            if waited > 1 and len(texts) > self.batch:
+                print(f"  embedded {i}/{len(texts)} chunks (pacing for the rate limit)", file=sys.stderr)
+            r = self._call(chunk)
             out.extend(e.values for e in r.embeddings)
         return _normalise(np.array(out))
 

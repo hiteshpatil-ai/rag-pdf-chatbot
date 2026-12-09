@@ -85,8 +85,14 @@ class HybridIndex:
         self.manifest.pop(pdf, None)
         self._bm25 = None
 
-    def ingest_dir(self, folder: Path, chunk_lines: int = 10, overlap: int = 2) -> dict[str, str]:
-        """Index every PDF in `folder`. Returns {pdf: 'added'|'updated'|'unchanged'|'removed'}."""
+    def ingest_dir(
+        self, folder: Path, chunk_lines: int = 10, overlap: int = 2, save_to: Path | None = None, on_file=None
+    ) -> dict[str, str]:
+        """Index every PDF in `folder`. Returns {pdf: 'added'|'updated'|'unchanged'|'removed'}.
+
+        With `save_to`, the index is saved after each PDF, so an interrupted run
+        (rate limit, network drop, Ctrl-C) resumes where it stopped.
+        """
         report: dict[str, str] = {}
         present = {p.name: p for p in sorted(folder.glob("*.pdf"))}
         for gone in set(self.manifest) - set(present):
@@ -98,10 +104,15 @@ class HybridIndex:
                 report[name] = "unchanged"
                 continue
             status = "updated" if name in self.manifest else "added"
+            chunks = chunk_pages(name, read_pdf(path), chunk_lines, overlap)
+            if on_file:
+                on_file(name, len(chunks))
             self.remove_pdf(name)
-            self.add_chunks(chunk_pages(name, read_pdf(path), chunk_lines, overlap))
+            self.add_chunks(chunks)
             self.manifest[name] = digest
             report[name] = status
+            if save_to is not None:
+                self.save(save_to)
         return report
 
     # ---------- search ----------

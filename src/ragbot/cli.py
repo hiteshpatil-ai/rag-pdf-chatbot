@@ -22,7 +22,11 @@ def main(argv: list[str] | None = None) -> None:
 
     p = RAGPipeline()
     if args.cmd == "ingest":
-        for pdf, status in p.ingest(args.folder).items():
+
+        def progress(name: str, n: int) -> None:
+            print(f"embedding {name} ({n} chunks)…", flush=True)
+
+        for pdf, status in p.ingest(args.folder, on_file=progress).items():
             print(f"{status:>9}  {pdf}")
         print(f"index: {len(p.index.chunks)} chunks")
     elif args.cmd == "ask":
