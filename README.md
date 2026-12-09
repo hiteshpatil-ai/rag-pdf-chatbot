@@ -3,14 +3,23 @@
 Ask a question in plain English and get an answer drawn only from your PDFs, with the exact source:
 
 ```
-Q: How many paid leave days do employees get?
-A: Employees get 24 days of paid annual leave per year [1].
+Q: What obligations do providers of high-risk AI systems have?
+A: Providers of high-risk AI systems must:
+- Ensure their high-risk AI systems comply with the requirements in Section 2 [1].
+- Indicate their name, registered trade name or trademark, and contact address [1].
+- Maintain a quality management system that complies with Article 17 [1].
+- Keep the documentation referred to in Article 18 [1].
 
 Sources:
-[1] HR.pdf · p.1 · line 2
+[1] OJ_L_202401689_EN_TXT.pdf · p.62 · line 1
 ```
 
-If the answer isn't in the documents, the bot says **"Not in my PDFs."** instead of guessing.
+If the answer isn't in the documents, the bot says **"Not in my PDFs."** instead of guessing:
+
+```
+Q: Who won the 2011 cricket world cup?
+A: Not in my PDFs.
+```
 
 <!-- Add your demo GIF here: ![demo](docs/demo.gif) -->
 
@@ -26,7 +35,7 @@ If the answer isn't in the documents, the bot says **"Not in my PDFs."** instead
 | Models invent sources | **Citation validation**: citations to passages the model wasn't given are stripped, and an answer with no valid citation is rejected |
 | Fluent but unsupported sentences | **Support check**: every cited sentence is compared with its evidence; unsupported ones are flagged |
 | Paying for an LLM call when nothing relevant exists | **Abstain early**: no relevant chunk → no LLM call |
-| Re-embedding everything on every run | **Incremental ingestion**: SHA-256 per PDF; only new or changed files are embedded |
+| Re-embedding everything on every run | **Incremental ingestion**: SHA-256 per PDF; only new or changed files are embedded; saved after each PDF |
 | Locked to one vendor | **Provider-agnostic**: OpenAI, Claude or Gemini via one env var |
 
 ## Architecture
@@ -56,7 +65,7 @@ flowchart LR
 
 1. **Chunking**: a window of `CHUNK_LINES` lines with `CHUNK_OVERLAP` lines of overlap, so a fact crossing a boundary still lands whole in one chunk. Each chunk keeps its 1-based page and line numbers, which is what makes line-level citations possible.
 2. **Dense search**: normalised embeddings in a NumPy matrix; a dot product is cosine similarity. `argpartition` gives the top-C in O(n) without a full sort.
-3. **BM25 search**: Okapi BM25 over stop-word-filtered tokens. It catches exact matches such as "Banker's algorithm" or "Section 4.2" that embeddings blur.
+3. **BM25 search**: Okapi BM25 over stop-word-filtered tokens. It catches exact matches such as "Article 99" or "72 hours" that embeddings blur.
 4. **RRF**: `score(d) = Σ 1 / (k + rank_i(d))` across every list (2 per query × N queries). Documents found by several lists rise to the top.
 5. **Rerank** (optional): an LLM scores each candidate 0–10, or a `ms-marco-MiniLM` cross-encoder scores (question, passage) pairs jointly.
 6. **MMR**: `λ·relevance − (1−λ)·max_similarity_to_selected` drops near-duplicate windows, so the context holds more distinct facts.
@@ -71,12 +80,12 @@ flowchart LR
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[ui,dev]"            # add ,anthropic / ,gemini / ,local as needed
-cp .env.example .env                  # set LLM_PROVIDER and the matching API key
+pip install -e ".[ui,dev,gemini,local]"   # or ,anthropic for Claude
+cp .env.example .env                      # set LLM_PROVIDER and the matching API key
 
-cp ~/notes/*.pdf data/pdfs/
-ragbot ingest data/pdfs               # incremental: re-run any time
-ragbot ask "What are the four conditions for deadlock?" --debug
+cp ~/documents/*.pdf data/pdfs/
+ragbot ingest data/pdfs                   # incremental: re-run any time
+ragbot ask "What AI practices are prohibited?" --debug
 ragbot chat
 ```
 
@@ -84,7 +93,7 @@ ragbot chat
 
 ```bash
 curl -X POST localhost:8000/ask -H 'content-type: application/json' \
-     -d '{"question":"How does the Banker'\''s algorithm work?"}'
+     -d '{"question":"How soon must a personal data breach be reported?"}'
 ```
 
 **UI:** `streamlit run app/streamlit_app.py` (upload PDFs, chat, expand each source, toggle retrieval details)
@@ -97,12 +106,12 @@ curl -X POST localhost:8000/ask -H 'content-type: application/json' \
 |---|---|
 | OpenAI | `LLM_PROVIDER=openai`, `EMBED_PROVIDER=openai` |
 | Claude | `LLM_PROVIDER=anthropic`, `EMBED_PROVIDER=local` (Anthropic has no embeddings API) |
-| Gemini | `LLM_PROVIDER=gemini`, `EMBED_PROVIDER=gemini` |
+| Gemini | `LLM_PROVIDER=gemini`, `EMBED_PROVIDER=gemini` or `local` |
 | No API key for embeddings | `EMBED_PROVIDER=local` (sentence-transformers on CPU) |
 
 Changing the embedding model invalidates the stored vectors; the index notices and rebuilds.
 
-**Rate limits.** Gemini's free tier allows 100 embedded texts per minute. The Gemini embedder budgets texts with a sliding-window limiter (`EMBED_RPM`, default 90), honours the server's `retry in Ns` hint on HTTP 429, and the index is saved after every PDF, so an interrupted ingest resumes where it stopped instead of starting over.
+**Rate limits.** Gemini's free tier allows 100 embedded texts per minute. The Gemini embedder budgets texts with a sliding-window limiter (`EMBED_RPM`, default 90), honours the server's `retry in Ns` hint on HTTP 429, and the index is saved after every PDF, so an interrupted ingest resumes where it stopped instead of starting over. For large documents, `EMBED_PROVIDER=local` avoids the quota entirely; the results below use it.
 
 ## Measuring retrieval
 
@@ -113,23 +122,28 @@ The PDFs are not committed. The AI Act is available from EUR-Lex (OJ L, 2024/168
 Compare strategies:
 
 ```bash
-python scripts/benchmark_retrieval.py data/retrieval_eval.csv --k 4
+python scripts/benchmark_retrieval.py data/retrieval_eval.csv --k 6
 ```
 
 It prints Recall@k and MRR for dense, BM25, hybrid RRF and hybrid + MMR. It makes no LLM calls, only embeddings.
 
 ### Results
 
-<!-- Run the benchmark on your own PDFs and paste the table here. -->
+36 labelled questions, k = 6, embeddings `all-MiniLM-L6-v2` (local, CPU), 1,067 chunks from 4 PDFs.
 
-| Strategy | Recall@4 | MRR |
+| Strategy | Recall@6 | MRR |
 |---|---|---|
-| dense | | |
-| BM25 | | |
-| hybrid RRF | | |
-| hybrid RRF + MMR | | |
+| dense | 66.7% | 0.484 |
+| BM25 | 63.9% | 0.443 |
+| **hybrid RRF** | **72.2%** | **0.484** |
+| hybrid RRF + MMR | 69.4% | 0.446 |
 
-Documents used: _list your PDFs and page counts here_
+**Findings**
+- Hybrid retrieval beats either method alone by 5.5–8.3 points of recall. Dense search misses exact terms such as article numbers and "72 hours"; BM25 misses paraphrases such as "social score" for Article 5.
+- MMR costs about 3 points of page-level recall on this set: removing overlapping windows sometimes removes the only chunk from the gold page. It stays in the pipeline because it gives the LLM more distinct facts per answer, but the trade-off is measured, not assumed.
+- Raising top-k from 4 to 6 let the answer to "What AI practices are prohibited?" cover more of Article 5's list, which spans a page break.
+
+Documents: EU AI Act, Regulation 2024/1689 (144 pages), Law Society of Ireland AI Use Policy template (25 pages), and two of my MSc write-ups on fairness and explainability in chest X-ray CNNs (25 and 10 pages).
 
 ## Tests
 
@@ -137,7 +151,7 @@ Documents used: _list your PDFs and page counts here_
 pytest -q
 ```
 
-The tests run offline: they generate PDFs with reportlab, use a feature-hashing embedder and a scripted fake LLM. They cover chunk boundaries, line-number preservation, RRF, MMR, incremental re-indexing, citation validation, rejection of fake citations, early abstention and the API contract. CI runs ruff and pytest on Python 3.11 and 3.12.
+The tests run offline: they generate PDFs with reportlab, use a feature-hashing embedder and a scripted fake LLM. They cover chunk boundaries, line-number preservation, RRF, MMR, the rate limiter, incremental re-indexing, citation validation, rejection of fake citations, early abstention and the API contract. CI runs ruff and pytest on Python 3.11 and 3.12.
 
 ## Project layout
 
@@ -145,7 +159,7 @@ The tests run offline: they generate PDFs with reportlab, use a feature-hashing 
 src/ragbot/
   config.py      settings from env
   llm.py         OpenAI / Anthropic / Gemini / fake, with retry and token accounting
-  embeddings.py  OpenAI / Gemini / local / hash embedders
+  embeddings.py  OpenAI / Gemini / local / hash embedders, rate limiter
   ingest.py      PDF → line-addressed sliding-window chunks
   index.py       dense matrix + BM25, incremental, persisted
   retrieve.py    multi-query, RRF, rerank, MMR
@@ -155,6 +169,7 @@ src/ragbot/
   cli.py         ingest / ask / chat
 app/streamlit_app.py
 scripts/benchmark_retrieval.py
+data/retrieval_eval.csv
 ```
 
 ## Design decisions
