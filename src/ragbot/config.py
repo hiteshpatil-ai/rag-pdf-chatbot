@@ -34,7 +34,7 @@ class Settings:
     chunk_overlap: int = field(default_factory=lambda: int(_env("CHUNK_OVERLAP", "2")))
 
     # Retrieval
-    top_k: int = field(default_factory=lambda: int(_env("TOP_K", "4")))
+    top_k: int = field(default_factory=lambda: int(_env("TOP_K", "6")))
     candidates: int = field(default_factory=lambda: int(_env("CANDIDATES", "20")))
     rrf_k: int = field(default_factory=lambda: int(_env("RRF_K", "60")))
     mmr_lambda: float = field(default_factory=lambda: float(_env("MMR_LAMBDA", "0.7")))
@@ -46,7 +46,7 @@ class Settings:
 DEFAULT_LLM_MODELS = {
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-4-5",
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.5-flash-lite",
     "fake": "fake",
 }
 
