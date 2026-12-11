@@ -145,6 +145,15 @@ It prints Recall@k and MRR for dense, BM25, hybrid RRF and hybrid + MMR. It make
 
 Documents: EU AI Act, Regulation 2024/1689 (144 pages), Law Society of Ireland AI Use Policy template (25 pages), and two of my MSc write-ups on fairness and explainability in chest X-ray CNNs (25 and 10 pages).
 
+## Measured end to end
+
+Retrieval recall is only part of the picture, so the whole bot was tested in two follow-on projects:
+
+- **Answer quality: [rag-evals](https://github.com/hiteshpatil-ai/rag-evals).** 50 questions (30 easy, 10 tricky, 10 not in the PDFs), each answer checked for key facts, the right cited page, and an LLM judge's verdict. Changing one setting per run, the score went from **30/50** (top-3 passages) to **38/50** (top-6) to **46/50** (top-6 reranked by a local cross-encoder). The bot answered "Not in my PDFs." to all 10 out-of-scope questions in every run. Adding LLM query rewrites on top scored 44/50 for an extra LLM call per question, so it was not kept.
+- **Security: [rag-guardrails](https://github.com/hiteshpatil-ai/rag-guardrails).** 95 prompt-injection, exfiltration and personal-data attacks. On gemini-3.5-flash-lite, 5.3% of attacks succeeded against this bot and 1.1% behind the full guardrail stack. The main risk turned out to be personal data inside retrieved documents, not instruction attacks.
+
+Best measured configuration: `TOP_K=6`, `RERANKER=cross-encoder`, `MULTI_QUERY=0`.
+
 ## Tests
 
 ```bash
@@ -183,5 +192,5 @@ data/retrieval_eval.csv
 
 - Highlight cited lines inside a PDF viewer
 - Table and figure extraction (pdfplumber / layout models)
-- Semantic cache in front of `ask()` (see the semantic-cache project)
-- Full eval suite with an LLM judge (see the evals project)
+- Semantic cache in front of `ask()`: done in [semantic-cache](https://github.com/hiteshpatil-ai/semantic-cache) (21.8% of questions from cache, zero wrong answers served)
+- Full eval suite with an LLM judge: done in [rag-evals](https://github.com/hiteshpatil-ai/rag-evals)
